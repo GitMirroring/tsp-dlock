@@ -1,9 +1,20 @@
-dlock is a lock debug library.
-It tracks down the calls to the pthread_{spin,mutex}_{un,}lock functions
-and keeps track of the lock usage.
-Lock usage patterns are subsequently available as a dump, either
-by calling ordering_dump() or by sending a signal if the appropriate
-flags have been set in the DLOCK_FLAGS environment variable.
+dlock : a lock debug library.
+=============================
+
+Dlock tracks down the calls to the pthread_{spin,mutex}_{un,}lock
+functions and keeps track of the lock usage.  Lock usage patterns are
+subsequently available as a dump, either by calling ordering_dump()
+or by sending a signal if the appropriate flags have been set in the
+DLOCK_FLAGS environment variable.
+
+0) Quickstart
+=======================
+
+- Download the sources, "cmake .", "make"
+- LD_PRELOAD='<path_to_dlock>/lib/libdlock.so' <your_exe>
+- Watch dlock report complain - or not -
+- Debug your program - or not :) -
+
 
 A) Introduction
 ===============
