@@ -39,7 +39,7 @@ int ___pthread_mutex_init(pthread_mutex_t *mutex, void *v, char *mutex_name, cha
 {
 	int ret;
 	DLOCKprintf("initing %d %p %s\n", (int)pthread_self(), mutex, mutex_name);
-	ret = o_pthread_mutex_init(mutex, v);	
+	ret = o_pthread_mutex_init(mutex, v);
 	dlock_lock_init(mutex, v, mutex_name, fn, ln, MUTEX);
 	return ret;
 }

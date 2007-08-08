@@ -19,7 +19,7 @@
 
 
 #if defined(__linux__)
-#include <sys/queue.h> 
+#include <sys/queue.h>
 #else
 #include "queue.h"
 #endif
@@ -91,8 +91,7 @@ enum action_on_error {
 	DLOCK_ACTION_EXIT=	(1 << 2),
 	DLOCK_ACTION_DUMP=	(1 << 3),
 };
-/* TODO: init with DLOCK_FLAGS */
-static unsigned int default_action = DLOCK_ACTION_ABORT;
+static unsigned int default_action = DLOCK_ACTION_ABORT | DLOCK_ACTION_DUMP;
 
 static void dlock_error(unsigned int action_flags, const char *fmt, ...)
 {
@@ -103,7 +102,7 @@ static void dlock_error(unsigned int action_flags, const char *fmt, ...)
 	va_end(args);
 
 	if (action_flags & DLOCK_ACTION_DUMP) {
-		dlock_dump();	
+		dlock_dump();
 	}
 	if (action_flags & DLOCK_ACTION_IGNORE) {
 		return;
@@ -197,12 +196,14 @@ struct lock_desc {
 static struct lock_desc lock_descs[MAX_KNOWN_LOCKS];
 /* current index in the lock_descs array */
 static unsigned int ld_index = 0;
-/* Big DLOCK lock. todo: find a more fine grained locking scheme*/
+/* Protects the lock_descs array */
 static pthread_mutex_t descs_mutex = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t thread_list_mutex = PTHREAD_MUTEX_INITIALIZER;
+
 /* linked list containing the different threads running
    in the guest program */
 static LIST_HEAD(llisthead, thread_list) lhead;
+/* Protects the thread_list queue */
+static pthread_mutex_t thread_list_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* Holds the sequences known to the system */
 static struct sequence tsequences[MAX_LOCK_SEQ];
@@ -211,11 +212,15 @@ static int index_tsequences = 0;
 /* protectes tsequences and index_tsequences */
 static pthread_mutex_t sequences_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+/* TLS variable containing the current's thread lock sequence */
+static __thread struct thread_list *this_thread_lock_list;
+
 /* Called by ld */
 void _init()
 {
 	int flags;
 	const char *str_flags = getenv("DLOCK_FLAGS");
+	const char *str_on_error = getenv("DLOCK_ON_ERROR");
 	const char *preload = getenv("LD_PRELOAD");
 
 	if (!str_flags)
@@ -232,6 +237,9 @@ void _init()
 
 	if (flags & DLOCK_INIT_HANDLE_USR1)
 		signal(SIGUSR1, (sighandler_t) dlock_dump);
+
+	if (flags & DLOCK_INIT_HANDLE_USR1)
+		signal(SIGUSR2, (sighandler_t) dlock_dump);
 
 	if (flags & DLOCK_REGISTER_ATEXIT)
 		atexit(dlock_dump);
@@ -250,42 +258,29 @@ void _init()
 			dlock_log_file = f;
 	}
 
+	if (str_on_error)
+		default_action = strtol(str_on_error, NULL, 10);
+
 	dlock_hijack_libpthread();
 }
 
-static struct thread_list *find_list(unsigned int tid) 
+static void create_queue(unsigned int tid)
 {
-	struct thread_list *np;
-
-	o_pthread_mutex_lock(&thread_list_mutex);
-	for (np = lhead.lh_first; np != NULL; np = np->entries.le_next)
-		if (np->tid == tid)
-			break;
-	o_pthread_mutex_unlock(&thread_list_mutex);
-	return np;
-}
-
-static struct thread_list *create_queue(unsigned int tid)
-{
-	struct thread_list *t;
-
-	t = find_list(tid);
-	if (!t) {
-		t = malloc(sizeof(struct thread_list));
+	if (!this_thread_lock_list) {
+		this_thread_lock_list = malloc(sizeof(struct thread_list));
 		o_pthread_mutex_lock(&thread_list_mutex);
-		LIST_INSERT_HEAD(&lhead, t, entries);
+		LIST_INSERT_HEAD(&lhead, this_thread_lock_list, entries);
 		o_pthread_mutex_unlock(&thread_list_mutex);
 	}
-	t->tid = tid;
-	t->root = calloc(1, sizeof(struct dlock_node));
-	t->current_node = t->root;
-	return t;
+	this_thread_lock_list->tid = tid;
+	this_thread_lock_list->root = calloc(1, sizeof(struct dlock_node));
+	this_thread_lock_list->current_node = this_thread_lock_list->root;
 }
 
 /**
  * @brief Returns the mutex, the current mutex depends on
  *
- * @param t  
+ * @param t
  *
  * @return the parent mutex or NULL if no parent mutex was found
  **/
@@ -295,13 +290,12 @@ static dlock_lock_t *get_previous_lock(struct thread_list *t)
 }
 
 /**
- * @brief Add a dependecy relation between @master_mutex and the 
+ * @brief Add a dependecy relation between @master_mutex and the
  * mutex described by @desc
  *
- * @param desc The desc_mutex we want to mark as depending on @master_mutex 
- * @param master_mutex The mutex on which the mutex described by @desc depends 
+ * @param desc The desc_mutex we want to mark as depending on @master_mutex
+ * @param master_mutex The mutex on which the mutex described by @desc depends
  *
- * @return 
  **/
 static void new_dependency(struct lock_desc *desc, dlock_lock_t *master_mutex)
 {
@@ -328,7 +322,7 @@ static void new_dependency(struct lock_desc *desc, dlock_lock_t *master_mutex)
 /**
  * @brief Tests whenever @mutex depends on @probed_lock
  *
- * @param mutex  
+ * @param mutex
  * @param probed_lock
  *
  * @return 1 if @mutex depends on probed_lock, 0 otherwise
@@ -356,18 +350,18 @@ static int is_depending_on(dlock_lock_t *lock, dlock_lock_t *probed_lock)
 }
 
 #define ALLOC_STEP 4
-static void append_lock(struct thread_list *t, dlock_lock_t *lock) 
+static void append_lock(struct thread_list *t, dlock_lock_t *lock)
 {
 	dlock_lock_t *previous;
 
 	t->current_node->nb_children++;
 	#if 1
-	t->current_node->children = realloc(t->current_node->children, 
+	t->current_node->children = realloc(t->current_node->children,
 		(t->current_node->nb_children) * sizeof(struct dlock_node));
 	#else /* enable this if you have many childs for one lock */
 	if ((t->current_node->nb_children % ALLOC_STEP) == 1) {
-		t->current_node->children = realloc(t->current_node->children, 
-			(t->current_node->nb_children + ALLOC_STEP) 
+		t->current_node->children = realloc(t->current_node->children,
+			(t->current_node->nb_children + ALLOC_STEP)
 			* sizeof(struct dlock_node));
 	}
 	#endif
@@ -384,7 +378,7 @@ static void append_lock(struct thread_list *t, dlock_lock_t *lock)
 		/* let us know if the previous lock was already
 		 * depending on mutex (deadlock?)*/
 		if (is_depending_on(previous, lock)) {
-			dlock_error(default_action | DLOCK_ACTION_DUMP,
+			dlock_error(default_action,
 				    "New dependency %p -> %p leads to deadlock\n",
 				    previous, lock);
 		}
@@ -392,11 +386,11 @@ static void append_lock(struct thread_list *t, dlock_lock_t *lock)
 	}
 }
 
-static int append_unlock(struct thread_list *t, dlock_lock_t *lock) 
+static int append_unlock(struct thread_list *t, dlock_lock_t *lock)
 {
 	/* check we're unlocking the current lock */
 	if (t->current_node->lock != lock) {
-		dlock_error(default_action | DLOCK_ACTION_DUMP,
+		dlock_error(default_action,
 			"Out of order unlocking %s locked -> unlocking %s\n",
 			get_lock_desc(t->current_node->lock)->name,
 			get_lock_desc(lock)->name);
@@ -443,13 +437,10 @@ void dlock_lock_init(dlock_lock_t *lock, void *v,
 
 void dlock_lock(dlock_lock_t *lock, unsigned int tid)
 {
-	struct thread_list *t;
-
-	t = find_list(tid);
-	if (!t) {
-		t = create_queue(tid);
+	if (!this_thread_lock_list) {
+		create_queue(tid);
 	}
-	append_lock(t, lock);
+	append_lock(this_thread_lock_list, lock);
 }
 
 static void register_sequence(struct thread_list *t)
@@ -481,8 +472,8 @@ static int is_registered_sequence(struct thread_list *t) {
 	for (i=0; i < index_tsequences; i++) {
 		/* it _is_ registered */
 		if (tsequences[i].cksum == cksm) {
-			/* 
-			 * the max held time registered 
+			/*
+			 * the max held time registered
 			 * may have changed, update it
 			 */
 			now = arch_get_ticks();
@@ -501,26 +492,23 @@ out:
 
 void dlock_unlock(dlock_lock_t *lock, unsigned int tid)
 {
-	struct thread_list *t;
-
-	t = find_list(tid);
 	/* if not found: we started unlocking without a previous lock */
-	if (!t) {
-		dlock_error(default_action | DLOCK_ACTION_DUMP,
+	if (!this_thread_lock_list) {
+		dlock_error(DLOCK_ACTION_DUMP,
 			    "Thread %d issued an unlock before any locking",
 			    tid);
 	}
 	/* if loop closed */
-	if (append_unlock(t, lock)) {
+	if (append_unlock(this_thread_lock_list, lock)) {
 		/* do we already have such a sequence ? */
-		if (!is_registered_sequence(t)) {
-			register_sequence(t);
+		if (!is_registered_sequence(this_thread_lock_list)) {
+			register_sequence(this_thread_lock_list);
 			/* reset the thread's queue */
 			create_queue(tid);
 		} else {
 			/* simply drop the sequence,
 			   we already know it */
-			free_nodes(t->root);
+			free_nodes(this_thread_lock_list->root);
 			create_queue(tid);
 		}
 	}

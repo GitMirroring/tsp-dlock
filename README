@@ -94,6 +94,18 @@ Special behaviour: if dlock is used in runtime mode, and if no flags are
 defined, it automatically registers the DLOCK_INIT_HANDLE_USR1 flag. This
 is to allow doing something useful if you're running at runtime.
 
+Another variable is DLOCK_ON_ERROR which controls dlock's action when it
+encounters what it believes to be an error in the lock handling. There are
+four possible bits:
+- 0, the error is simply ignored
+- 1, an abort() is issued, this could be useful if you want to analyze the
+  coredump
+- 2, the program call exit()
+- 3, libdlock issues a dlock dump
+Note that you can mix ignore and dump for example. The default behaviour is to
+dump and abort().
+
+
 E) Reading dlock dumps
 ======================
 

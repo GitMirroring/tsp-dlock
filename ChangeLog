@@ -1,0 +1,10 @@
+2007-08-08	Frederik Deweerdt
+	* Various white space clean-ups
+	* Use a TLS variable for current thread lock list, this improves
+	dlock's performance by 50%
+	* Add a new DLOCK_ON_ERROR env. variable to control dlock's
+	behaviour on locking error.
+	* Make scripts/bench.sh actually work
+	* Improve CMakeLists.txt to take into account Devel and Runtime
+	targets
+	* Version bump to 0.0.2
