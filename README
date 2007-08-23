@@ -1,5 +1,9 @@
-dlock : a lock debug library.
+dlock : a lock debugging framework.
 =============================
+
+Dlock is a tool to look for potential deadlocks in your code. It analizes
+the locking patterns you use, and will report potential problems (even
+if the deadlock doesn't actually happen).
 
 Dlock tracks down the calls to the pthread_{spin,mutex}_{un,}lock
 functions and keeps track of the lock usage.  Lock usage patterns are
@@ -55,7 +59,7 @@ on your system.
 This lightweightness has its drawbacks however: mutexes will only be
 known by their address. You'll be told if there's a problem with the
 lock ordering of the observed program, but you'll probably need to go
-through a recompile (ie method described in B) if you want more useful
+through a recompile (ie. method described in B) if you want more useful
 information, and in particular the name and the location of the lock.
 
 D) Controlling dlock behaviour
@@ -116,7 +120,7 @@ dlock distribution comes with test_noinst and test_inst programs. Both
 behave identically, except for the fact that test_noinst uses a plain
 POSIX thread API, whereas test_inst uses the dlock {SPIN,MUTEX}_* API.
 
-If you want to have a quick look at what dlock can bring you, just launch
+If you want to have a quick look at what dlock can do for you, just launch
 ./test_inst after building dlock.
 
 To try an uninstrumented version, launch:
@@ -170,7 +174,7 @@ The dlock dump is divided in three parts:
 2) The threads known to dlock, and the locks that those threads are holding
 3) The locks known to dlock
    This dumps:	- the address of the lock (mutex or spinlock)
-		- it's name and location in the source file (only
+		- its name and location in the source file (only
 		available in the instrumented version)
 		- the addresses of the locks it depends on (ie. the
 		locks taken directly before this one was taken)
