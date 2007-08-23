@@ -166,7 +166,7 @@ static unsigned long calibrating_loop()
 	return mhz;
 }
 
-void dlock_hijack_libpthread()
+static void dlock_hijack_libpthread()
 {
 	void *lib_handle = NULL;
 

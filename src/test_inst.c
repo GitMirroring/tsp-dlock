@@ -22,19 +22,19 @@
 #include <pthread.h>
 #include "dlock.h"
 
-pthread_spinlock_t spinA;
-pthread_spinlock_t spinB;
-pthread_spinlock_t spinC;
-pthread_spinlock_t spinD;
-pthread_spinlock_t spinE;
+static pthread_spinlock_t spinA;
+static pthread_spinlock_t spinB;
+static pthread_spinlock_t spinC;
+static pthread_spinlock_t spinD;
+static pthread_spinlock_t spinE;
 
-pthread_mutex_t mutexA = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutexB;
-pthread_mutex_t mutexC;
-pthread_mutex_t mutexD;
-pthread_mutex_t mutexE;
+static pthread_mutex_t mutexA = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t mutexB;
+static pthread_mutex_t mutexC;
+static pthread_mutex_t mutexD;
+static pthread_mutex_t mutexE;
 
-void *f(void *unused)
+static void *f(void *unused)
 {
 	MUTEX_LOCK(&mutexA);
 	MUTEX_LOCK(&mutexB);
@@ -48,14 +48,14 @@ void *f(void *unused)
 	return NULL;
 }
 
-int main()
+int main(void)
 {
 	pthread_t t;
 
-	MUTEX_INIT(&mutexB, 0);
-	MUTEX_INIT(&mutexC, 0);
-	MUTEX_INIT(&mutexD, 0);
-	MUTEX_INIT(&mutexE, 0);
+	MUTEX_INIT(&mutexB, NULL);
+	MUTEX_INIT(&mutexC, NULL);
+	MUTEX_INIT(&mutexD, NULL);
+	MUTEX_INIT(&mutexE, NULL);
 
 	SPIN_INIT(&spinA, 0);
 	SPIN_INIT(&spinB, 0);

@@ -21,6 +21,7 @@
 
 #include "dlock.h"
 #include "dlock_core.h"
+#include "pthread_spinlocks.h"
 
 /* placeholders for the _true_ libpthread functions */
 int (*o_pthread_spin_init)(pthread_spinlock_t *spin, int shared);

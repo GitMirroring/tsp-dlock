@@ -24,11 +24,12 @@
 
 #define THREADS 20
 
-pthread_mutex_t m1;
-pthread_mutex_t m2;
-pthread_mutex_t m3;
-pthread_mutex_t m4;
-void *f1(void *unused)
+static pthread_mutex_t m1;
+static pthread_mutex_t m2;
+static pthread_mutex_t m3;
+static pthread_mutex_t m4;
+
+static void *f1(void *unused)
 {
 	MUTEX_LOCK(&m1);
 	MUTEX_UNLOCK(&m1);
@@ -42,7 +43,7 @@ void *f1(void *unused)
 	return NULL;
 }
 
-void *f2(void *unused)
+static void *f2(void *unused)
 {
 	MUTEX_LOCK(&m1);
 	MUTEX_UNLOCK(&m1);
@@ -56,7 +57,7 @@ void *f2(void *unused)
 	return NULL;
 }
 
-void *f3(void *unused)
+static void *f3(void *unused)
 {
 	MUTEX_LOCK(&m1);
 	MUTEX_LOCK(&m2);
@@ -70,7 +71,7 @@ void *f3(void *unused)
 	return NULL;
 }
 
-void *f4(void *unused)
+static void *f4(void *unused)
 {
 	MUTEX_LOCK(&m1);
 	MUTEX_LOCK(&m4);

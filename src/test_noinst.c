@@ -22,13 +22,13 @@
 #include <unistd.h>
 #include <pthread.h>
 
-pthread_mutex_t mutexA = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutexB;
-pthread_mutex_t mutexC;
-pthread_mutex_t mutexD;
-pthread_mutex_t mutexE;
+static pthread_mutex_t mutexA = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t mutexB;
+static pthread_mutex_t mutexC;
+static pthread_mutex_t mutexD;
+static pthread_mutex_t mutexE;
 
-void *f(void *unused)
+static void *f(void *unused)
 {
 	pthread_mutex_lock(&mutexA);
 	pthread_mutex_lock(&mutexB);
@@ -38,7 +38,7 @@ void *f(void *unused)
 	return NULL;
 }
 
-int main()
+int main(void)
 {
 	pthread_t t;
 

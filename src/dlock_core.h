@@ -75,4 +75,8 @@ void dlock_unlock(dlock_lock_t *lock, unsigned int tid);
 void dlock_dump();
 void dlock_dump_dot();
 
+#if __CHECKER__
+#define __thread
+#endif
+
 #endif /* _DLOCK_CORE_H_ */

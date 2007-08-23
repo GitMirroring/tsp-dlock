@@ -22,6 +22,7 @@
 
 #include "dlock.h"
 #include "dlock_core.h"
+#include "pthread_mutexes.h"
 
 /* placeholders for the _true_ libpthread functions */
 int (*o_pthread_mutex_init)(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr);
