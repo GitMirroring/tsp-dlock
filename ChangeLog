@@ -1,3 +1,9 @@
+2007-08-23	Frederik Deweerdt
+	* dlock wrapper script
+	* dlock_printf structure
+	* fix spinlock try_lock typo
+	* use sparse to compile as an option
+
 2007-08-08	Frederik Deweerdt
 	* Various white space clean-ups
 	* Use a TLS variable for current thread lock list, this improves
