@@ -80,17 +80,31 @@ static __inline__ unsigned long long int arch_get_ticks(void)
 #error "Unsupported arch, please report to frederik.deweerdt@gmail.com"
 #endif /* arch_get_ticks */
 
-static int dlock_printf(const char *format, ...)
-{
-	int ret = 0;
-	va_list args;
-
-	va_start(args, format);
-	ret += fprintf(dlock_log_file, format, args);
-	va_end(args);
-
-	return ret;
-}
+/*
+ * Definitely not the most efficient implementation out there, I'm open
+ * to suggestions ;).
+ */
+static int first_call_to_dlock_printf = 1;
+#define dlock_printf(format, ...) do { \
+		char *p; \
+		char prev = 'a'; \
+		char buf[2048]; \
+\
+		if(first_call_to_dlock_printf) { \
+			fprintf(dlock_log_file, "==%d== ", getpid()); \
+			first_call_to_dlock_printf = 0; \
+		} \
+\
+		sprintf(buf, format, ##__VA_ARGS__); \
+		p = buf; \
+		while (*p) { \
+			putc(*p, dlock_log_file); \
+			if (*p == '\n' && prev != '\n') \
+				fprintf(dlock_log_file, "==%d== ", getpid()); \
+			prev = *p; \
+			p++; \
+		} \
+	} while(0)
 
 /* Maximum number of lock/action pairs recorded in a lock chain */
 #define MAX_LOCK_DEPTH 20
@@ -110,27 +124,24 @@ enum action_on_error {
 };
 static unsigned int default_action = DLOCK_ACTION_ABORT | DLOCK_ACTION_DUMP;
 
-static void dlock_error(unsigned int action_flags, const char *fmt, ...)
-{
-	va_list args;
-
-	va_start(args, fmt);
-	dlock_printf(fmt, args);
-	va_end(args);
-
-	if (action_flags & DLOCK_ACTION_DUMP) {
-		dlock_dump();
-	}
-	if (action_flags & DLOCK_ACTION_IGNORE) {
-		return;
-	}
-	if (action_flags & DLOCK_ACTION_ABORT) {
-		abort();
-	}
-	if (action_flags & DLOCK_ACTION_EXIT) {
-		exit(0);
-	}
-}
+#define dlock_error(action_flags, fmt, ...) \
+	do { \
+\
+		dlock_printf(fmt, ##__VA_ARGS__); \
+		\
+		if (action_flags & DLOCK_ACTION_DUMP) { \
+			dlock_dump(); \
+		} \
+		if (action_flags & DLOCK_ACTION_IGNORE) { \
+			break; \
+		} \
+		if (action_flags & DLOCK_ACTION_ABORT) { \
+			abort(); \
+		} \
+		if (action_flags & DLOCK_ACTION_EXIT) { \
+			exit(0); \
+		} \
+	} while (0)
 
 static unsigned long machine_mhz = ~0UL;
 static unsigned long calibrating_loop()
@@ -574,7 +585,7 @@ static void print_lock_tree(struct dlock_node *n, int depth)
 		if (n->unlock_time == 0)
 			locked = " (locked)";
 
-		fprintf(dlock_log_file, "%s%s\n", name, locked);
+		dlock_printf("%s%s\n", name, locked);
 	}
 	for (i = 0; i < n->nb_children; i++) {
 		print_lock_tree(n->children[i], depth+1);
@@ -588,7 +599,7 @@ void dlock_dump()
 	dlock_printf("********************************************************************************\n");
 	dlock_printf("Registered lock sequences:\n");
 	for (i = 0; i < index_tsequences; i++) {
-		fprintf(dlock_log_file, "held %llu ms, depth %lu, used %lu times\n",
+		dlock_printf("held %llu ms, depth %lu, used %lu times\n",
 		machine_mhz == ~0UL ? 0 : tsequences[i].max_held / (machine_mhz / 1000),
 		tsequences[i].length, tsequences[i].times);
 
