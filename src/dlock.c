@@ -24,11 +24,13 @@
 #include "queue.h"
 #endif
 
+#include <sys/types.h>
 #include <sys/time.h>
 #include <string.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <signal.h>
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -49,6 +51,9 @@ static FILE *dlock_log_file;
 
 static struct lock_desc *get_lock_desc(dlock_lock_t *lock);
 
+/*
+ * get a fast time source for give architecture
+ */
 #if defined(__i386__)
 static __inline__ unsigned long long int arch_get_ticks(void)
 {
@@ -75,6 +80,18 @@ static __inline__ unsigned long long int arch_get_ticks(void)
 #error "Unsupported arch, please report to frederik.deweerdt@gmail.com"
 #endif /* arch_get_ticks */
 
+static int dlock_printf(const char *format, ...)
+{
+	int ret = 0;
+	va_list args;
+
+	va_start(args, format);
+	ret += fprintf(dlock_log_file, format, args);
+	va_end(args);
+
+	return ret;
+}
+
 /* Maximum number of lock/action pairs recorded in a lock chain */
 #define MAX_LOCK_DEPTH 20
 /* Number of different lock sequences recorded */
@@ -98,7 +115,7 @@ static void dlock_error(unsigned int action_flags, const char *fmt, ...)
 	va_list args;
 
 	va_start(args, fmt);
-	fprintf(dlock_log_file, fmt, args);
+	dlock_printf(fmt, args);
 	va_end(args);
 
 	if (action_flags & DLOCK_ACTION_DUMP) {
@@ -246,14 +263,17 @@ void _init()
 
 	dlock_log_file = stderr;
 	if (flags & DLOCK_LOG_FILE) {
-		char *log_file = getenv("DLOCK_LOG_FILE");
+		char *log_file_fmt = getenv("DLOCK_LOG_FILE");
+		char log_file[FILENAME_MAX];
 		FILE *f;
+
+		sprintf(log_file, "%s.%d", log_file_fmt, getpid());
 
 		f = fopen(log_file, "w+");
 		if (!f)
-			fprintf(dlock_log_file,
+			dlock_printf(
 				"dlock: Cannot open %s file, falling back to stderr (remember to set DLOCK_LOG_FILE)\n",
-				log_file ? log_file : "<null>");
+				log_file_fmt ? log_file_fmt : "<null>");
 		else
 			dlock_log_file = f;
 	}
@@ -535,14 +555,14 @@ static struct lock_desc *get_lock_desc(dlock_lock_t *lock)
 	return ret;
 }
 
-void print_lock_tree(struct dlock_node *n, int depth)
+static void print_lock_tree(struct dlock_node *n, int depth)
 {
 	int i;
 	for(i=0; i < depth - 1; i++) {
 		if (i == depth - 2) {
-			fprintf(dlock_log_file, "\\----->\t");
+			dlock_printf("\\----->\t");
 		} else {
-			fprintf(dlock_log_file, "\t");
+			dlock_printf("\t");
 		}
 	}
 	/* special case, skip root */
@@ -565,47 +585,45 @@ void dlock_dump()
 {
 	int i, j;
 
-	fprintf(dlock_log_file,
-	     "********************************************************************************\n");
-	fprintf(dlock_log_file, "Registered lock sequences:\n");
+	dlock_printf("********************************************************************************\n");
+	dlock_printf("Registered lock sequences:\n");
 	for (i = 0; i < index_tsequences; i++) {
-		fprintf(dlock_log_file,
-		"held %llu ms, depth %lu, used %lu times\n",
+		fprintf(dlock_log_file, "held %llu ms, depth %lu, used %lu times\n",
 		machine_mhz == ~0UL ? 0 : tsequences[i].max_held / (machine_mhz / 1000),
 		tsequences[i].length, tsequences[i].times);
 
 		print_lock_tree(tsequences[i].root, 0);
 	}
 
-	fprintf (dlock_log_file,
+	dlock_printf(
 	     "********************************************************************************\n");
-	fprintf(dlock_log_file, "Thread list:\n");
+	dlock_printf("Thread list:\n");
 	struct thread_list *np;
 	for (np = lhead.lh_first; np != NULL; np = np->entries.le_next) {
-		fprintf(dlock_log_file, "[%u]", np->tid);
+		dlock_printf("[%u]", np->tid);
 		if (np->root->nb_children != 0) {
-			fprintf(dlock_log_file, "\n");
+			dlock_printf("\n");
 			print_lock_tree(np->root, 0);
 		} else {
-			fprintf(dlock_log_file, " no mutexes held\n");
+			dlock_printf(" no mutexes held\n");
 		}
 	}
 
 	/* The mutexes need to be inited with pthread_mutex_init to be printed here */
 	if (ld_index > 0) {
 
-		fprintf (dlock_log_file,
+		dlock_printf(
 		     "********************************************************************************\n");
 
-		fprintf(dlock_log_file, "Mutexes known to dlock:\n");
+		dlock_printf("Mutexes known to dlock:\n");
 		for (i = 0; i < ld_index; i++) {
-			fprintf(dlock_log_file, "\t%p %s=%s:%d\n",
-				lock_descs[i].lock,
-				get_lock_desc(lock_descs[i].lock)->name,
-				lock_descs[i].fn_name, lock_descs[i].ln);
-			fprintf(dlock_log_file, "\t\tdepends on:\n");
+			dlock_printf("\t%p %s=%s:%d\n",
+				     lock_descs[i].lock,
+				     get_lock_desc(lock_descs[i].lock)->name,
+				     lock_descs[i].fn_name, lock_descs[i].ln);
+			dlock_printf("\t\tdepends on:\n");
 			for (j=0; lock_descs[i].depends_on[j] != NULL; j++) {
-				fprintf(dlock_log_file, "\t\t%p\n", lock_descs[i].depends_on[j]);
+				dlock_printf("\t\t%p\n", lock_descs[i].depends_on[j]);
 			}
 		}
 	}
@@ -627,9 +645,9 @@ static void print_dot_tree(struct dlock_node *n, int depth, int graph, char **la
 
 		if (depth > 1) {
 			char *parent = get_lock_desc(n->parent->lock)->name;
-			fprintf(dlock_log_file, "\"%s%d\" -> \"%s%d\";\n", parent, graph, name, graph);
+			dlock_printf("\"%s%d\" -> \"%s%d\";\n", parent, graph, name, graph);
 		} else if (n->nb_children == 0) {
-			fprintf(dlock_log_file, "\"%s%d\";\n", name, graph);
+			dlock_printf("\"%s%d\";\n", name, graph);
 		}
 		while (labels[i++]);
 		sprintf(label, "\"%s%d\"[label = \"%s%s\"]", name, graph, name, locked);
