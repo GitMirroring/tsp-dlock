@@ -3,15 +3,15 @@ dlock : a lock debug library.
 
 Dlock tracks down the calls to the pthread_{spin,mutex}_{un,}lock
 functions and keeps track of the lock usage.  Lock usage patterns are
-subsequently available as a dump, either by calling ordering_dump()
+subsequently available as a dump, either by calling dlock_dump()
 or by sending a signal if the appropriate flags have been set in the
 DLOCK_FLAGS environment variable.
 
 0) Quickstart
 =======================
 
-- Download the sources, "cmake .", "make"
-- LD_PRELOAD='<path_to_dlock>/lib/libdlock.so' <your_exe>
+- Download the sources, "cmake . && make && make install"
+- dlock <your_exe> <your_args> # See dlock -h for more options
 - Watch dlock report complain - or not -
 - Debug your program - or not :) -
 
@@ -65,6 +65,9 @@ dlock is controlled by the means of environment variables, the main one
 being DLOCK_FLAGS.
 DLOCK_FLAGS must be an integer, and is treated as a bit field. Each bit
 corresponds to a dlock feature.
+
+A dlock binary is also provided to set those bits for you. Type 'dlock
+-h' at the command prompt for more information.
 
 Bit 0: DLOCK_INIT_CALIBRATE, if this bit is set, dlock will start a
 calibrating loop before doing anything. This calibrating loop will

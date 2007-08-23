@@ -570,7 +570,7 @@ void dlock_dump()
 	fprintf(dlock_log_file, "Registered lock sequences:\n");
 	for (i = 0; i < index_tsequences; i++) {
 		fprintf(dlock_log_file,
-		"held %llu ms, length: %lu, times %lu\n",
+		"held %llu ms, depth %lu, used %lu times\n",
 		machine_mhz == ~0UL ? 0 : tsequences[i].max_held / (machine_mhz / 1000),
 		tsequences[i].length, tsequences[i].times);
 

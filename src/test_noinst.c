@@ -69,7 +69,5 @@ int main()
 	//pthread_mutex_unlock(&mutexE);
 	pthread_join(t, NULL);
 
-	printf("Send process %d a SIGUSR1 signal 'kill -SIGUSR1 %d'\n", getpid(), getpid());
-	sleep(1000);
 	return 1;
 }
