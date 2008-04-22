@@ -68,7 +68,7 @@ enum {
                 	   exit(-1);\
                         }
 
-void dlock_lock_init(dlock_lock_t *lock, void *v, const char *lock_name, char *fn,
+void dlock_lock_init(dlock_lock_t *lock, const char *lock_name, char *fn,
 		     int ln, enum lock_type type);
 void dlock_lock(dlock_lock_t *lock, unsigned int tid);
 void dlock_unlock(dlock_lock_t *lock, unsigned int tid);

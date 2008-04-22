@@ -434,9 +434,8 @@ static int append_unlock(struct thread_list *t, dlock_lock_t *lock)
 	return (t->root->nb_children && FIRST_NODE(t)->lock == lock);
 }
 
-void __dlock_lock_init(dlock_lock_t *lock, void *v,
-		       const char *lock_name, char *fn, int ln,
-		       enum lock_type type)
+void __dlock_lock_init(dlock_lock_t *lock, const char *lock_name,
+		       char *fn, int ln, enum lock_type type)
 {
 	int skip = 0;
 
@@ -457,12 +456,11 @@ void __dlock_lock_init(dlock_lock_t *lock, void *v,
 	}
 }
 
-void dlock_lock_init(dlock_lock_t *lock, void *v,
-		     const char *lock_name, char *fn, int ln,
-		     enum lock_type type)
+void dlock_lock_init(dlock_lock_t *lock, const char *lock_name,
+		     char *fn, int ln, enum lock_type type)
 {
 	o_pthread_mutex_lock(&descs_mutex);
-	__dlock_lock_init(lock, v, lock_name, fn, ln, type);
+	__dlock_lock_init(lock, lock_name, fn, ln, type);
 	o_pthread_mutex_unlock(&descs_mutex);
 }
 
@@ -559,7 +557,7 @@ static struct lock_desc *get_lock_desc(dlock_lock_t *lock)
 		}
 	}
 	sprintf(buf, "%p", lock);
-	__dlock_lock_init(lock, NULL, buf, "?", 0, UNKNOWN);
+	__dlock_lock_init(lock, buf, "?", 0, UNKNOWN);
 	ret = &lock_descs[ld_index - 1];
 	o_pthread_mutex_unlock(&descs_mutex);
 

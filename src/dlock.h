@@ -90,7 +90,7 @@ int ___pthread_mutex_unlock(pthread_mutex_t *mutex, char *lname, char *fn, int l
 
 /* pthread spinlocks */
 int ___pthread_spin_destroy(pthread_spinlock_t *spin);
-int ___pthread_spin_init(pthread_spinlock_t *spin, int i, char *lname, char *fn, int ln);
+int ___pthread_spin_init(pthread_spinlock_t *spin, unsigned long i, char *lname, char *fn, int ln);
 int ___pthread_spin_lock(pthread_spinlock_t *spin, char *lname, char *fn, int ln);
 int ___pthread_spin_trylock(pthread_spinlock_t *spin);
 int ___pthread_spin_unlock(pthread_spinlock_t *spin, char *lname, char *fn, int ln);

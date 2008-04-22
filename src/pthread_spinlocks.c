@@ -35,12 +35,12 @@ int ___pthread_spin_destroy(pthread_spinlock_t *spin)
 	return pthread_spin_destroy(spin);
 }
 
-int ___pthread_spin_init(pthread_spinlock_t *spin, int i, char *spin_name, char *fn, int ln)
+int ___pthread_spin_init(pthread_spinlock_t *spin, unsigned long i, char *spin_name, char *fn, int ln)
 {
 	int ret;
 	DLOCKprintf("initing %d %p %s\n", (int)pthread_self(), spin, spin_name);
 	ret = o_pthread_spin_init(spin, i);	
-	dlock_lock_init(spin, (void *)i, spin_name, fn, ln, SPINLOCK);
+	dlock_lock_init(spin, spin_name, fn, ln, SPINLOCK);
 	return ret;
 }
 
@@ -69,8 +69,9 @@ int ___pthread_spin_unlock(pthread_spinlock_t *spin, char *lname, char *fn, int 
 int pthread_spin_init(pthread_spinlock_t *spin, int i)
 {
 	char buf[16];
+
 	sprintf(buf, "%p", spin);
-	dlock_lock_init(spin, (void *)i, buf, "?", 0, SPINLOCK);
+	dlock_lock_init(spin, buf, "?", 0, SPINLOCK);
 	return o_pthread_spin_init(spin, i);
 }
 int pthread_spin_lock(pthread_spinlock_t *spin)
