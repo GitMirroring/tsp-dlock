@@ -28,6 +28,8 @@
 #define DLOCKprintf(fmt, args...)
 #endif
 
+#define ARRAY_SIZE(a) (sizeof(a)/sizeof(a[0]))
+
 /* this is absolutely needed because pthread_spindlock_lock_t are really
  * volatile ints */
 typedef volatile void dlock_lock_t;

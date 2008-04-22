@@ -24,16 +24,20 @@
 #include "queue.h"
 #endif
 
-#include <sys/types.h>
-#include <sys/time.h>
-#include <string.h>
+
+#include <dlfcn.h>
+#include <execinfo.h>
 #include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <sys/types.h>
 #include <unistd.h>
-#include <signal.h>
-#include <dlfcn.h>
-#include <stdarg.h>
+
+#include "dlock_core.h"
 
 #if defined (__sun)
 typedef void (*sighandler_t)(int);
@@ -66,7 +70,7 @@ static __inline__ unsigned long long int arch_get_ticks(void)
 {
 	unsigned long a, d;
 	asm volatile("rdtsc" : "=a" (a), "=d" (d));
-	return a | (d<<32);
+	return a | (d << 32);
 }
 #elif defined(__sun)
 static __inline__ unsigned long long int arch_get_ticks(void)
@@ -127,8 +131,11 @@ static unsigned int default_action = DLOCK_ACTION_ABORT | DLOCK_ACTION_DUMP;
 #define dlock_error(action_flags, fmt, ...) \
 	do { \
 \
+		dlock_disable = 1; \
 		dlock_printf(fmt, ##__VA_ARGS__); \
-		\
+\
+		dlock_printf("\n"); \
+		dlock_backtrace(); \
 		if (action_flags & DLOCK_ACTION_DUMP) { \
 			dlock_dump(); \
 		} \
@@ -144,7 +151,7 @@ static unsigned int default_action = DLOCK_ACTION_ABORT | DLOCK_ACTION_DUMP;
 	} while (0)
 
 static unsigned long machine_mhz = ~0UL;
-static unsigned long calibrating_loop()
+static unsigned long calibrating_loop(void)
 {
 	struct timeval a;
 	unsigned long long start, end;
@@ -166,7 +173,24 @@ static unsigned long calibrating_loop()
 	return mhz;
 }
 
-static void dlock_hijack_libpthread()
+static void dlock_backtrace(void)
+{
+	void *array[10];
+	size_t size;
+	char **strings;
+	size_t i;
+
+	size = backtrace(array, ARRAY_SIZE(array));
+	strings = backtrace_symbols(array, size);
+
+	for (i = 0; i < size; i++)
+		dlock_printf("%s\n", strings[i]);
+	free (strings);
+}
+
+static int dlock_disable = 0;
+
+static void dlock_hijack_libpthread(void)
 {
 	void *lib_handle = NULL;
 
@@ -244,7 +268,7 @@ static pthread_mutex_t sequences_mutex = PTHREAD_MUTEX_INITIALIZER;
 static __thread struct thread_list *this_thread_lock_list;
 
 /* Called by ld */
-void _init()
+void _init(void)
 {
 	int flags;
 	const char *str_flags = getenv("DLOCK_FLAGS");
@@ -254,7 +278,7 @@ void _init()
 	if (!str_flags)
 		flags = 0;
 	else
-		flags = strtol(str_flags, NULL, 10);
+		flags = strtol(str_flags, NULL, 0);
 
 	if (preload && !str_flags) {
 		flags = DLOCK_INIT_HANDLE_USR1;
@@ -290,7 +314,7 @@ void _init()
 	}
 
 	if (str_on_error)
-		default_action = strtol(str_on_error, NULL, 10);
+		default_action = strtol(str_on_error, NULL, 0);
 
 	dlock_hijack_libpthread();
 }
@@ -439,6 +463,9 @@ void __dlock_lock_init(dlock_lock_t *lock, const char *lock_name,
 {
 	int skip = 0;
 
+	if (dlock_disable)
+		return;
+
 	/* Skip the leading ampersand for aesthetic purposes */
 	if (lock_name[0] == '&') {
 		skip = 1;
@@ -459,6 +486,9 @@ void __dlock_lock_init(dlock_lock_t *lock, const char *lock_name,
 void dlock_lock_init(dlock_lock_t *lock, const char *lock_name,
 		     char *fn, int ln, enum lock_type type)
 {
+	if (dlock_disable)
+		return;
+
 	o_pthread_mutex_lock(&descs_mutex);
 	__dlock_lock_init(lock, lock_name, fn, ln, type);
 	o_pthread_mutex_unlock(&descs_mutex);
@@ -466,6 +496,9 @@ void dlock_lock_init(dlock_lock_t *lock, const char *lock_name,
 
 void dlock_lock(dlock_lock_t *lock, unsigned int tid)
 {
+	if (dlock_disable)
+		return;
+
 	if (!this_thread_lock_list) {
 		create_queue(tid);
 	}
@@ -521,6 +554,9 @@ out:
 
 void dlock_unlock(dlock_lock_t *lock, unsigned int tid)
 {
+	if (dlock_disable)
+		return;
+
 	/* if not found: we started unlocking without a previous lock */
 	if (!this_thread_lock_list) {
 		dlock_error(DLOCK_ACTION_DUMP,
@@ -590,11 +626,11 @@ static void print_lock_tree(struct dlock_node *n, int depth)
 	}
 }
 
-void dlock_dump()
+void dlock_dump(void)
 {
 	int i, j;
 
-	dlock_printf("********************************************************************************\n");
+	dlock_printf("====================\n");
 	dlock_printf("Registered lock sequences:\n");
 	for (i = 0; i < index_tsequences; i++) {
 		dlock_printf("held %llu ms, depth %lu, used %lu times\n",
@@ -604,8 +640,7 @@ void dlock_dump()
 		print_lock_tree(tsequences[i].root, 0);
 	}
 
-	dlock_printf(
-	     "********************************************************************************\n");
+	dlock_printf("====================\n");
 	dlock_printf("Thread list:\n");
 	struct thread_list *np;
 	for (np = lhead.lh_first; np != NULL; np = np->entries.le_next) {
@@ -621,8 +656,7 @@ void dlock_dump()
 	/* The mutexes need to be inited with pthread_mutex_init to be printed here */
 	if (ld_index > 0) {
 
-		dlock_printf(
-		     "********************************************************************************\n");
+		dlock_printf("====================\n");
 
 		dlock_printf("Mutexes known to dlock:\n");
 		for (i = 0; i < ld_index; i++) {
@@ -637,6 +671,7 @@ void dlock_dump()
 		}
 	}
 
+	dlock_printf("====================\n");
 }
 
 static void print_dot_tree(struct dlock_node *n, int depth, int graph, char **labels)
@@ -671,7 +706,7 @@ static void print_dot_tree(struct dlock_node *n, int depth, int graph, char **la
  * @brief Dumps dot code to the log stream (see http://www.graphviz.org)
  *
  **/
-void dlock_dump_dot()
+void dlock_dump_dot(void)
 {
 	int i,j;
 	fprintf(dlock_log_file, "digraph g {\n");
