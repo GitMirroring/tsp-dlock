@@ -51,7 +51,7 @@ do
 			DLOCK_FLAGS=$(($DLOCK_FLAGS | (1 << 4)))
 			DLOCK_LOG_FILE="$OPTARG";;
 		e)
-			DLOCK_ON_ERROR="OPTARG";;
+			DLOCK_ON_ERROR="$OPTARG";;
 		h|?)
 			usage
 			exit 2;;
