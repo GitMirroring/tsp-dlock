@@ -115,7 +115,7 @@ static int first_call_to_dlock_printf = 1;
 /* Number of different lock sequences recorded */
 #define MAX_LOCK_SEQ 1024
 /* Number of different locks known to the system */
-#define MAX_KNOWN_LOCKS 1024
+#define MAX_KNOWN_LOCKS 1024 * 10
 /* Length of the recorded name of a lock */
 #define MAX_LOCK_NAME 255
 #define MAX_FN_NAME 255
