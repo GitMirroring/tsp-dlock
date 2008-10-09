@@ -56,8 +56,12 @@ int ___pthread_mutex_lock(pthread_mutex_t *mutex, char *lname, char *fn, int ln)
 
 int ___pthread_mutex_try_lock(pthread_mutex_t *mutex)
 {
+        int ret;
 	DLOCKprintf("try locking %d %p\n", (int)pthread_self(), mutex);
-	return o_pthread_mutex_trylock(mutex);
+        ret = o_pthread_mutex_trylock(mutex);
+        if (!ret)
+            dlock_lock(mutex, (int)pthread_self());
+        return ret;
 }
 
 int ___pthread_mutex_unlock(pthread_mutex_t *mutex, char *lname, char *fn, int ln)
@@ -81,7 +85,11 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
 }
 int pthread_mutex_trylock(pthread_mutex_t *mutex)
 {
-	return o_pthread_mutex_trylock(mutex);
+        int ret;
+        ret = o_pthread_mutex_trylock(mutex);
+        if (!ret)
+            dlock_lock(mutex, (int)pthread_self());
+	return ret;
 }
 
 int pthread_mutex_unlock(pthread_mutex_t *mutex)

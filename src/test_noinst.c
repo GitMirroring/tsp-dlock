@@ -32,6 +32,7 @@ static void *f(void *unused)
 {
 	pthread_mutex_lock(&mutexA);
 	pthread_mutex_lock(&mutexB);
+	pthread_mutex_trylock(&mutexC);
 	pthread_mutex_unlock(&mutexB);
 	pthread_mutex_unlock(&mutexA);
 	
