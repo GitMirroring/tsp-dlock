@@ -185,7 +185,7 @@ static void dlock_backtrace(void)
 
 	for (i = 0; i < size; i++)
 		dlock_printf("%s\n", strings[i]);
-	free (strings);
+	free(strings);
 }
 
 static int dlock_disable = 0;

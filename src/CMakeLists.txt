@@ -27,6 +27,10 @@ IF(BUILD_TEST)
 	SET_TARGET_PROPERTIES(test_inst PROPERTIES COMPILE_FLAGS "-g -O2 -Wall -fPIC -DDLOCK")
 	TARGET_LINK_LIBRARIES(test_inst ${LIB_NAME} pthread m)
 
+	ADD_EXECUTABLE(test_mass_mutex test_mass_mutex.c)
+	SET_TARGET_PROPERTIES(test_mass_mutex PROPERTIES COMPILE_FLAGS "-g -O2 -Wall -fPIC -DDLOCK")
+	TARGET_LINK_LIBRARIES(test_mass_mutex ${LIB_NAME} pthread m)
+
 	ADD_EXECUTABLE(perf_dlock perf.c)
 	SET_TARGET_PROPERTIES(perf_dlock PROPERTIES COMPILE_FLAGS "-O2 -Wall -fPIC -DDLOCK")
 	TARGET_LINK_LIBRARIES(perf_dlock ${LIB_NAME} pthread)

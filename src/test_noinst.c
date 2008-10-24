@@ -67,7 +67,7 @@ int main(void)
 	pthread_mutex_lock(&mutexE);
 	pthread_mutex_lock(&mutexD);
 	pthread_mutex_unlock(&mutexD);
-	//pthread_mutex_unlock(&mutexE);
+	pthread_mutex_unlock(&mutexE);
 	pthread_join(t, NULL);
 
 	return 1;
