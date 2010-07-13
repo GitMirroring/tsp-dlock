@@ -1,5 +1,7 @@
+cmake_minimum_required(VERSION 2.6)
+
 PROJECT(dlock C)
-SET(PACKAGE_VERSION 0.0.2)
+SET(PACKAGE_VERSION 0.0.3)
 SET(CPACK_PACKAGE_DESCRIPTION_SUMMARY "dlock")
 SET(CPACK_GENERATOR "TGZ")
 SET(CPACK_PACKAGE_VENDOR "frederik.deweerdt@gmail.com")
@@ -23,5 +25,12 @@ LINK_DIRECTORIES(${PROJECT_BINARY_DIR}/lib)
 INSTALL(PROGRAMS scripts/dlock
 	DESTINATION bin
 	COMPONENT Runtime)
-
 SUBDIRS(src)
+
+ENABLE_TESTING()
+
+ADD_TEST(test_noisnt ${CMAKE_SOURCE_DIR}/bin/test_noinst)
+ADD_TEST(test_inst ${CMAKE_SOURCE_DIR}/bin/test_inst)
+ADD_TEST(perf_dlock ${CMAKE_SOURCE_DIR}/bin/perf_dlock)
+ADD_TEST(perf_nodlock ${CMAKE_SOURCE_DIR}/bin/perf_nodlock)
+

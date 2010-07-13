@@ -70,6 +70,13 @@ enum {
                 	   exit(-1);\
                         }
 
+struct dlock_trace {
+	char **syms;
+	int size;
+};
+
+struct dlock_trace *dlock_backtrace(void);
+
 void dlock_lock_init(dlock_lock_t *lock, const char *lock_name, char *fn,
 		     int ln, enum lock_type type);
 void dlock_lock(dlock_lock_t *lock, unsigned int tid);
