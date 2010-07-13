@@ -31,11 +31,11 @@ the name of the lock, its location in the source code, won't be available.
 
 If you don't have access to the source code of the program that you're
 inspecting or if you don't want to go through the hassle of changing
-your pthread_{spin,mutex}_* calls, jump to "B) Compile time usage".
-If you want nice reports and details about the locks, go to "C) Run
+your pthread_{spin,mutex}_* calls, jump to "C) Run time usage".
+If you want nice reports and details about the locks, go to "B) Compile
 time usage".
 
-In any case, go to "D) Controlling dlock behaviour"
+In any case, read the "D) Controlling dlock behaviour" section
 
 B) Compile time usage
 =====================
@@ -53,9 +53,10 @@ respectively
 C) Run time usage
 =====================
 
-This method is a lightweight one, you don't have to recompile your
-code whatsoever, you'll only need the libdlock.so shared library installed
+This method is a lightweight one, you don't have to recompile your code
+whatsoever, you'll only need the libdlock.so shared library installed
 on your system.
+
 This lightweightness has its drawbacks however: mutexes will only be
 known by their address. You'll be told if there's a problem with the
 lock ordering of the observed program, but you'll probably need to go
@@ -163,16 +164,23 @@ It should print a message along the lines of:
 	                0x8049edc
 	        0x8049edc mutexE=/home/def/Prog/dlock/test_inst.c:49
 	                depends on:
-	
+
 
 The dlock dump is divided in three parts:
+
 1) The locking sequences (ie. an order to take locks) known to dlock
    This dumps:	- the max length the lock has been held
 		- the length (depth) of the tree lock
-		- the number of times this given sequence has been used in the program
-		- a tree representing the order in which the locks have been taken
-2) The threads known to dlock, and the locks that those threads are holding
+		- the number of times this given sequence has been used
+		  in the program
+		- a tree representing the order in which the locks have
+		  been taken
+
+2) The threads known to dlock, and the locks that those threads are
+   holding
+
 3) The locks known to dlock
+
    This dumps:	- the address of the lock (mutex or spinlock)
 		- its name and location in the source file (only
 		available in the instrumented version)
