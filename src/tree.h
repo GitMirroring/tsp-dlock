@@ -27,6 +27,7 @@ struct dlock_node {
 	struct dlock_node **children;
 	dlock_lock_t *lock;
 	int nb_children;
+	struct dlock_trace* stack;
 	unsigned long long lock_time;
 	unsigned long long unlock_time;
 };

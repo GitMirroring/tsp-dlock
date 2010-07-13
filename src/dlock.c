@@ -130,12 +130,14 @@ static unsigned int default_action = DLOCK_ACTION_ABORT | DLOCK_ACTION_DUMP;
 
 #define dlock_error(action_flags, fmt, ...) \
 	do { \
+		struct dlock_trace *trace;\
 \
 		dlock_disable = 1; \
 		dlock_printf(fmt, ##__VA_ARGS__); \
 \
 		dlock_printf("\n"); \
-		dlock_backtrace(); \
+		trace = dlock_backtrace(); \
+		free(trace); \
 		if (action_flags & DLOCK_ACTION_DUMP) { \
 			dlock_dump(); \
 		} \
@@ -173,19 +175,23 @@ static unsigned long calibrating_loop(void)
 	return mhz;
 }
 
-static void dlock_backtrace(void)
+struct dlock_trace *dlock_backtrace(void)
 {
-	void *array[10];
-	size_t size;
-	char **strings;
+	void *array[4];
+	struct dlock_trace *trace;
 	size_t i;
 
-	size = backtrace(array, ARRAY_SIZE(array));
-	strings = backtrace_symbols(array, size);
+	trace = malloc(sizeof(*trace));
+	trace->size = ARRAY_SIZE(array);
+	array[0] = __builtin_return_address(0);
+	array[1] = __builtin_return_address(1);
+	array[2] = __builtin_return_address(2);
+	array[3] = __builtin_return_address(3);
+	trace->syms = backtrace_symbols(array, trace->size);
 
-	for (i = 0; i < size; i++)
-		dlock_printf("%s\n", strings[i]);
-	free (strings);
+	for (i = 0; i < trace->size; i++)
+		dlock_printf("%s\n", trace->syms[i]);
+	return trace;
 }
 
 static int dlock_disable = 0;
@@ -424,6 +430,7 @@ static void append_lock(struct thread_list *t, dlock_lock_t *lock)
 	CUR_CHILD(t)->parent =  t->current_node;
 	CUR_CHILD(t)->lock =  lock;
 	CUR_CHILD(t)->lock_time = arch_get_ticks();
+	CUR_CHILD(t)->stack = dlock_backtrace();
 
 	t->current_node = CUR_CHILD(t);
 
@@ -525,7 +532,8 @@ static void register_sequence(struct thread_list *t)
 
 /* Returns true if the sequence held by thread tid is
    already known to dlock */
-static int is_registered_sequence(struct thread_list *t) {
+static int is_registered_sequence(struct thread_list *t)
+{
 	int i, cksm, ret = 0;
 	unsigned long long mtime, now;
 
@@ -620,6 +628,10 @@ static void print_lock_tree(struct dlock_node *n, int depth)
 			locked = " (locked)";
 
 		dlock_printf("%s%s\n", name, locked);
+		if (n->stack) {
+			for (i = 0; i < n->stack->size; i++)
+				dlock_printf("(lock time stack):%s\n", n->stack->syms[i]);
+		}
 	}
 	for (i = 0; i < n->nb_children; i++) {
 		print_lock_tree(n->children[i], depth+1);
