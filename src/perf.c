@@ -95,7 +95,7 @@ int main(int argc, char **argv)
 	MUTEX_INIT(&m3, NULL);
 	MUTEX_INIT(&m4, NULL);
 
-	for (j = 0; j < 500; j++) {
+	for (j = 0; j < 50; j++) {
 		for (i = 0; i < THREADS; i++) {
 			switch(i%4) {
 				case 0:

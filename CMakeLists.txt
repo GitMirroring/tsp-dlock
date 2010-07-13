@@ -33,4 +33,5 @@ ADD_TEST(test_noisnt ${CMAKE_SOURCE_DIR}/bin/test_noinst)
 ADD_TEST(test_inst ${CMAKE_SOURCE_DIR}/bin/test_inst)
 ADD_TEST(perf_dlock ${CMAKE_SOURCE_DIR}/bin/perf_dlock)
 ADD_TEST(perf_nodlock ${CMAKE_SOURCE_DIR}/bin/perf_nodlock)
+ADD_TEST(test_mass_mutex ${CMAKE_SOURCE_DIR}/bin/test_mass_mutex)
 
