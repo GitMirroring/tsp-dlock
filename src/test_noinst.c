@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <stdlib.h>
 
 static pthread_mutex_t mutexA = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutexB;
@@ -35,7 +36,7 @@ static void *f(void *unused)
 	pthread_mutex_trylock(&mutexC);
 	pthread_mutex_unlock(&mutexB);
 	pthread_mutex_unlock(&mutexA);
-	
+
 	return NULL;
 }
 
@@ -70,5 +71,5 @@ int main(void)
 	//pthread_mutex_unlock(&mutexE);
 	pthread_join(t, NULL);
 
-	return 1;
+	exit(EXIT_SUCCESS);
 }

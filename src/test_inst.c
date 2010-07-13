@@ -20,6 +20,7 @@
 
 #include <unistd.h>
 #include <pthread.h>
+#include <stdlib.h>
 #include "dlock.h"
 
 static pthread_spinlock_t spinA;
@@ -44,7 +45,7 @@ static void *f(void *unused)
 	SPIN_UNLOCK(&spinA);
 	MUTEX_UNLOCK(&mutexB);
 	MUTEX_UNLOCK(&mutexA);
-	
+
 	return NULL;
 }
 
@@ -105,5 +106,5 @@ int main(void)
 
 	dlock_dump();
 	dlock_dump_dot();
-	return 1;
+	exit(EXIT_SUCCESS);
 }
