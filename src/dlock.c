@@ -68,7 +68,7 @@ static __inline__ unsigned long long int arch_get_ticks(void)
 #elif defined(__x86_64__)
 static __inline__ unsigned long long int arch_get_ticks(void)
 {
-	unsigned long a, d;
+	unsigned long long a, d;
 	asm volatile("rdtsc" : "=a" (a), "=d" (d));
 	return a | (d << 32);
 }
@@ -525,6 +525,10 @@ static void register_sequence(struct thread_list *t)
 	tsequences[index_tsequences].root = t->root;
 	tsequences[index_tsequences].length = get_tree_depth(t->root, 0);
 	index_tsequences++;
+	if (index_tsequences >= MAX_LOCK_SEQ) {
+		dlock_error(DLOCK_ACTION_ABORT,
+			    "Too much locking sequences, please disable libdlock.\n");
+	}
 
 	o_pthread_mutex_unlock(&sequences_mutex);
 	return;
@@ -594,7 +598,7 @@ static struct lock_desc *get_lock_desc(dlock_lock_t *lock)
 	struct lock_desc *ret;
 
 	o_pthread_mutex_lock(&descs_mutex);
-	for (i = 0; lock_descs[i].lock != 0 && i < MAX_KNOWN_LOCKS; i++) {
+	for (i = 0; lock_descs[i].lock != NULL && i < MAX_KNOWN_LOCKS; i++) {
 		if (lock == lock_descs[i].lock) {
 			o_pthread_mutex_unlock(&descs_mutex);
 			return &lock_descs[i];
