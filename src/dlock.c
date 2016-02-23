@@ -113,7 +113,8 @@ static int first_call_to_dlock_printf = 1;
 /* Maximum number of lock/action pairs recorded in a lock chain */
 #define MAX_LOCK_DEPTH 20
 /* Number of different lock sequences recorded */
-#define MAX_LOCK_SEQ 1024
+#define MAX_LOCK_SEQ 1024 * 1000
+#define MAX_DEPENDS 10
 /* Number of different locks known to the system */
 #define MAX_KNOWN_LOCKS 1024 * 10
 /* Length of the recorded name of a lock */
@@ -246,12 +247,12 @@ struct lock_desc {
 	char name[MAX_LOCK_NAME];
 	char fn_name[MAX_FN_NAME];
 	int ln;
-	dlock_lock_t *depends_on[MAX_KNOWN_LOCKS];
+	dlock_lock_t *depends_on[MAX_DEPENDS];
 	enum lock_type type;
 };
 
 /* Holds the known lock_desc entries */
-static struct lock_desc lock_descs[MAX_KNOWN_LOCKS];
+static struct lock_desc *lock_descs;
 /* current index in the lock_descs array */
 static unsigned int ld_index = 0;
 /* Protects the lock_descs array */
@@ -264,7 +265,7 @@ static LIST_HEAD(llisthead, thread_list) lhead;
 static pthread_mutex_t thread_list_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* Holds the sequences known to the system */
-static struct sequence tsequences[MAX_LOCK_SEQ];
+static struct sequence *tsequences;
 /* Current index in the global sequences array */
 static int index_tsequences = 0;
 /* protectes tsequences and index_tsequences */
@@ -280,6 +281,17 @@ void _init(void)
 	const char *str_flags = getenv("DLOCK_FLAGS");
 	const char *str_on_error = getenv("DLOCK_ON_ERROR");
 	const char *preload = getenv("LD_PRELOAD");
+
+	lock_descs = calloc(MAX_KNOWN_LOCKS, sizeof(*lock_descs));
+	if (!lock_descs) {
+		dlock_printf("dlock: Allocate lock structures\n");
+		exit(EXIT_FAILURE);
+	}
+	tsequences = calloc(MAX_LOCK_SEQ, sizeof(*lock_descs));
+	if (!tsequences) {
+		dlock_printf("dlock: Allocate lock structures\n");
+		exit(EXIT_FAILURE);
+	}
 
 	if (!str_flags)
 		flags = 0;
@@ -364,7 +376,7 @@ static void new_dependency(struct lock_desc *desc, dlock_lock_t *master_mutex)
 
 	/* skip to an empty stop in depends_on[] */
 	for (i = 0; desc->depends_on[i] != master_mutex
-	     && desc->depends_on[i] != NULL && i < MAX_KNOWN_LOCKS; i++);
+	     && desc->depends_on[i] != NULL && i < MAX_DEPENDS; i++);
 
 	/* sanity check */
 	if (i >= MAX_KNOWN_LOCKS) {
@@ -399,7 +411,7 @@ static int is_depending_on(dlock_lock_t *lock, dlock_lock_t *probed_lock)
 
 	desc = get_lock_desc(lock);
 
-	for (i=0; desc->depends_on[i] != NULL && i < MAX_KNOWN_LOCKS; i++) {
+	for (i=0; desc->depends_on[i] != NULL && i < MAX_DEPENDS; i++) {
 		if (desc->depends_on[i] == probed_lock) {
 			return 1;
 		}
